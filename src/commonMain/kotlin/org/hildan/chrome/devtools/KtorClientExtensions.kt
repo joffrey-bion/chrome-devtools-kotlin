@@ -1,6 +1,7 @@
 package org.hildan.chrome.devtools
 
 import io.ktor.client.*
+import io.ktor.client.plugins.*
 import io.ktor.client.plugins.websocket.*
 import io.ktor.websocket.*
 import org.hildan.chrome.devtools.protocol.*
@@ -84,7 +85,14 @@ internal suspend fun HttpClient.chromeWebSocket(
     require(webSocketDebuggerUrl.startsWith("ws://") || webSocketDebuggerUrl.startsWith("wss://")) {
         "The web socket API requires a 'ws://' or 'wss://' URL, but got $webSocketDebuggerUrl."
     }
-    val webSocketSession = webSocketSession(webSocketDebuggerUrl)
+    val webSocketSession = webSocketSession(webSocketDebuggerUrl) {
+        // If the server rejects the upgrade request with an error response, we don't want Ktor's response validation
+        // to read the body, because it fails in the CIO engine with a cryptic ClosedByteChannelException when the
+        // response body has no length information (CIO engine), which is the case with Browserless.
+        // See https://youtrack.jetbrains.com/issues/KTOR-10231
+        // Instead, we let the WebSockets plugin fail with a proper handshake error that mentions the actual status code.
+        expectSuccess = false
+    }
     return try {
         webSocketSession.chromeDp(sessionContext).withSession(sessionId = null).asBrowserSession()
     } catch (e: Exception) {
