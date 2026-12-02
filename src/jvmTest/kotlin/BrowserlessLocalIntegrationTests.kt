@@ -23,6 +23,14 @@ class BrowserlessLocalIntegrationTests : LocalIntegrationTestBase() {
         .withStartupTimeout(Duration.ofMinutes(5)) // sometimes more than the default 2 minutes on CI
         .withExposedPorts(3000)
         .withAccessToHost(true)
+        // Browserless's per-session timeout (default 30s) also covers the browser launch. On slow CI machines (macOS
+        // runners with Colima), the cold Chromium start alone can exceed 30s, in which case Browserless rejects the
+        // web socket upgrade with a 408 (or kills the session mid-test). We use a timeout greater than the test
+        // timeout (see runTestWithRealTime) so that the test fails first with a clearer error if something hangs.
+        .withEnv("TIMEOUT", "300000")
+        // Browserless logs are very useful to understand failures (e.g. why a connection was rejected or closed).
+        // They end up in the test reports' standard output.
+        .withLogConsumer { frame -> print("[browserless] ${frame.utf8String}") }
 
     override val httpUrl: String
         get() = "http://${browserlessChromium.host}:${browserlessChromium.getMappedPort(3000)}"
