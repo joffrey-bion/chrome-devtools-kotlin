@@ -57,6 +57,9 @@ object ChromeDP {
      *   the HTTP API, and then uses it to open the web socket to the Chrome debugger.
      *
      * If you have access to the web socket URL, it is preferable to use that one to avoid the extra hop.
+     * For an authenticated hosted endpoint, pass the complete URL, including its path and query, to [connect].
+     * Keep it in your secret configuration and out of logs. A hosted browser can provide this type of endpoint,
+     * as shown in the [Cloudbrowser connection documentation](https://cloudbrowser.tv/docs/connections).
      *
      * The returned [BrowserSession] only provides a limited subset of the possible operations, because it is
      * attached to the default *browser* target, not a *page* target.
@@ -140,11 +143,10 @@ object ChromeDP {
     ): ChromeDPHttpApi {
         require(httpUrl.startsWith("http://") || httpUrl.startsWith("https://")) {
             if (httpUrl.startsWith("ws://") || httpUrl.startsWith("wss://")) {
-                "The HTTP API cannot be used with a web socket URL (got $httpUrl), use an http:// or https:// URL " +
-                    "instead. Alternatively, pass the web socket URL to ChromeDP.connect() to interact with the " +
-                    "browser via the web socket directly using the Chrome DevTools Protocol."
+                "The HTTP API cannot be used with a web socket URL. Use an http:// or https:// URL, " +
+                    "or pass the web socket URL to ChromeDP.connect()."
             } else {
-                "The HTTP API requires 'http://' or 'https://' URLs, but got $httpUrl."
+                "The HTTP API requires an http:// or https:// URL."
             }
         }
         @Suppress("DEPRECATION_ERROR") // TODO remove this suppress when the ChromeDPClient class is made internal
