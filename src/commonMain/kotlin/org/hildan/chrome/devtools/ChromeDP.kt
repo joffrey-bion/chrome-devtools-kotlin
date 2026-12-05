@@ -4,6 +4,7 @@ import io.ktor.client.*
 import io.ktor.client.plugins.*
 import io.ktor.client.plugins.contentnegotiation.*
 import io.ktor.client.plugins.websocket.*
+import io.ktor.http.*
 import io.ktor.serialization.kotlinx.json.*
 import kotlinx.serialization.json.*
 import org.hildan.chrome.devtools.protocol.*
@@ -52,14 +53,13 @@ object ChromeDP {
      *   It should be something like `ws://localhost:9222/devtools/browser/b0b8a4fb-bb17-4359-9533-a8d9f3908bd8`.
      *   If you're using services like [Browserless's Docker image](https://docs.browserless.io/baas/docker/quickstart),
      *   you might have a simpler URL like `ws://localhost:3000` or `ws://localhost:3000?token=6R0W53R135510`.
+     *   For hosted services like [Cloudbrowser](https://cloudbrowser.tv/docs/connections), pass the full URL,
+     *   including its path and query, for example `wss://cloudbrowser.tv/connect/br_EXAMPLE?token=YOUR_TOKEN`.
      *
      * * if [wsOrHttpUrl] is an `http://` or `https://` URL, this function finds the web socket debugger URL via
      *   the HTTP API, and then uses it to open the web socket to the Chrome debugger.
      *
      * If you have access to the web socket URL, it is preferable to use that one to avoid the extra hop.
-     * For an authenticated hosted endpoint, pass the complete URL, including its path and query, to [connect].
-     * Keep it in your secret configuration and out of logs. A hosted browser can provide this type of endpoint,
-     * as shown in the [Cloudbrowser connection documentation](https://cloudbrowser.tv/docs/connections).
      *
      * The returned [BrowserSession] only provides a limited subset of the possible operations, because it is
      * attached to the default *browser* target, not a *page* target.
@@ -143,8 +143,11 @@ object ChromeDP {
     ): ChromeDPHttpApi {
         require(httpUrl.startsWith("http://") || httpUrl.startsWith("https://")) {
             if (httpUrl.startsWith("ws://") || httpUrl.startsWith("wss://")) {
-                "The HTTP API cannot be used with a web socket URL. Use an http:// or https:// URL, " +
-                    "or pass the web socket URL to ChromeDP.connect()."
+                val endpoint = runCatching {
+                    URLBuilder(httpUrl).takeIf { it.host.isNotEmpty() }?.build()
+                }.getOrNull()?.let { " (${it.protocol.name}://${it.hostWithPortIfSpecified})" }.orEmpty()
+                "The HTTP API cannot be used with a web socket URL$endpoint. Use an http:// or https:// URL " +
+                    "for the HTTP API, or pass the web socket URL to ChromeDP.connect() to use CDP over WebSocket."
             } else {
                 "The HTTP API requires an http:// or https:// URL."
             }

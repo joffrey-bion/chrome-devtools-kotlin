@@ -8,16 +8,32 @@ import kotlin.test.assertFalse
 class ChromeDPTest {
 
     @Test
-    fun rejectsWebSocketUrlWithoutEchoingIt() {
-        val url = "wss://fixture.test/devtools/browser/example?token=synthetic"
+    fun rejectsWebSocketUrlAndShowsOnlyTheSchemeHostAndPort() {
+        val url = "wss://fixture-user:fixture-password@fixture.test:9443/fixture-path?token=fixture-token#fixture-fragment"
         val error = assertFailsWith<IllegalArgumentException> {
             ChromeDP.httpApi(url)
         }
 
         val message = error.message.orEmpty()
         assertContains(message, "ChromeDP.connect()")
+        assertContains(message, "CDP over WebSocket")
+        assertContains(message, "(wss://fixture.test:9443)")
+        for (secret in listOf("fixture-user", "fixture-password", "fixture-path", "fixture-token", "fixture-fragment")) {
+            assertFalse(message.contains(secret))
+        }
+    }
+
+    @Test
+    fun rejectsMalformedWebSocketUrlWithoutEchoingIt() {
+        val error = assertFailsWith<IllegalArgumentException> {
+            ChromeDP.httpApi("wss://fixture.test:bad-port/fixture-path?token=fixture-token")
+        }
+
+        val message = error.message.orEmpty()
+        assertContains(message, "ChromeDP.connect()")
         assertFalse(message.contains("fixture.test"))
-        assertFalse(message.contains("token=synthetic"))
+        assertFalse(message.contains("fixture-path"))
+        assertFalse(message.contains("fixture-token"))
     }
 
     @Test
