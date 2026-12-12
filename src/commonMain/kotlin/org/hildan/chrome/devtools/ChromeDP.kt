@@ -116,7 +116,10 @@ object ChromeDP {
         httpUrl: String,
         overrideHostHeader: Boolean = false,
         configureClient: HttpClientConfig<*>.() -> Unit,
-    ): ChromeDPHttpApi = httpApi(httpUrl, overrideHostHeader, defaultHttpClient.config(configureClient))
+    ): ChromeDPHttpApi {
+        validateHttpApiUrl(httpUrl)
+        return httpApi(httpUrl, overrideHostHeader, defaultHttpClient.config(configureClient))
+    }
 
     /**
      * Creates a client that uses Chrome's [JSON HTTP endpoints](https://chromedevtools.github.io/devtools-protocol/#endpoints)
@@ -139,8 +142,21 @@ object ChromeDP {
     fun httpApi(
         httpUrl: String,
         overrideHostHeader: Boolean = false,
-        httpClient: HttpClient = defaultHttpClient,
+        httpClient: HttpClient = run {
+            validateHttpApiUrl(httpUrl)
+            defaultHttpClient
+        },
     ): ChromeDPHttpApi {
+        validateHttpApiUrl(httpUrl)
+        @Suppress("DEPRECATION_ERROR") // TODO remove this suppress when the ChromeDPClient class is made internal
+        return ChromeDPClient(
+            remoteDebugUrl = httpUrl,
+            overrideHostHeader = overrideHostHeader,
+            httpClient = httpClient,
+        )
+    }
+
+    private fun validateHttpApiUrl(httpUrl: String) {
         require(httpUrl.startsWith("http://") || httpUrl.startsWith("https://")) {
             if (httpUrl.startsWith("ws://") || httpUrl.startsWith("wss://")) {
                 val endpoint = runCatching {
@@ -152,11 +168,5 @@ object ChromeDP {
                 "The HTTP API requires an http:// or https:// URL."
             }
         }
-        @Suppress("DEPRECATION_ERROR") // TODO remove this suppress when the ChromeDPClient class is made internal
-        return ChromeDPClient(
-            remoteDebugUrl = httpUrl,
-            overrideHostHeader = overrideHostHeader,
-            httpClient = httpClient,
-        )
     }
 }

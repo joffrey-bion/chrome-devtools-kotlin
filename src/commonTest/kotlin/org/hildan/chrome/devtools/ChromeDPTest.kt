@@ -47,4 +47,16 @@ class ChromeDPTest {
         assertFalse(message.contains("fixture.test"))
         assertFalse(message.contains("secret-path"))
     }
+
+    @Test
+    fun rejectsWebSocketUrlBeforeConfiguringTheHttpClient() {
+        val error = assertFailsWith<IllegalArgumentException> {
+            ChromeDP.httpApi("wss://fixture.test/?token=fixture-token") {
+                error("The Ktor client should not be configured for a rejected URL")
+            }
+        }
+
+        assertContains(error.message.orEmpty(), "ChromeDP.connect()")
+        assertFalse(error.message.orEmpty().contains("fixture-token"))
+    }
 }
