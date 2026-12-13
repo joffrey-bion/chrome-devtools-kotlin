@@ -53,8 +53,8 @@ object ChromeDP {
      *   It should be something like `ws://localhost:9222/devtools/browser/b0b8a4fb-bb17-4359-9533-a8d9f3908bd8`.
      *   If you're using services like [Browserless's Docker image](https://docs.browserless.io/baas/docker/quickstart),
      *   you might have a simpler URL like `ws://localhost:3000` or `ws://localhost:3000?token=6R0W53R135510`.
-     *   For hosted services like [Cloudbrowser](https://cloudbrowser.tv/docs/connections), pass the full URL,
-     *   including its path and query, for example `wss://cloudbrowser.tv/connect/br_EXAMPLE?token=YOUR_TOKEN`.
+     *   For a hosted browser, pass the WebSocket URL issued by the service, including its path and query.
+     *   See [Cloudbrowser's connection guide](https://cloudbrowser.tv/docs/connections) for an example workflow.
      *
      * * if [wsOrHttpUrl] is an `http://` or `https://` URL, this function finds the web socket debugger URL via
      *   the HTTP API, and then uses it to open the web socket to the Chrome debugger.
@@ -116,10 +116,7 @@ object ChromeDP {
         httpUrl: String,
         overrideHostHeader: Boolean = false,
         configureClient: HttpClientConfig<*>.() -> Unit,
-    ): ChromeDPHttpApi {
-        validateHttpApiUrl(httpUrl)
-        return httpApi(httpUrl, overrideHostHeader, defaultHttpClient.config(configureClient))
-    }
+    ): ChromeDPHttpApi = httpApi(httpUrl, overrideHostHeader, defaultHttpClient.config(configureClient))
 
     /**
      * Creates a client that uses Chrome's [JSON HTTP endpoints](https://chromedevtools.github.io/devtools-protocol/#endpoints)
@@ -142,21 +139,8 @@ object ChromeDP {
     fun httpApi(
         httpUrl: String,
         overrideHostHeader: Boolean = false,
-        httpClient: HttpClient = run {
-            validateHttpApiUrl(httpUrl)
-            defaultHttpClient
-        },
+        httpClient: HttpClient = defaultHttpClient,
     ): ChromeDPHttpApi {
-        validateHttpApiUrl(httpUrl)
-        @Suppress("DEPRECATION_ERROR") // TODO remove this suppress when the ChromeDPClient class is made internal
-        return ChromeDPClient(
-            remoteDebugUrl = httpUrl,
-            overrideHostHeader = overrideHostHeader,
-            httpClient = httpClient,
-        )
-    }
-
-    private fun validateHttpApiUrl(httpUrl: String) {
         require(httpUrl.startsWith("http://") || httpUrl.startsWith("https://")) {
             if (httpUrl.startsWith("ws://") || httpUrl.startsWith("wss://")) {
                 val endpoint = runCatching {
@@ -168,5 +152,11 @@ object ChromeDP {
                 "The HTTP API requires an http:// or https:// URL."
             }
         }
+        @Suppress("DEPRECATION_ERROR") // TODO remove this suppress when the ChromeDPClient class is made internal
+        return ChromeDPClient(
+            remoteDebugUrl = httpUrl,
+            overrideHostHeader = overrideHostHeader,
+            httpClient = httpClient,
+        )
     }
 }
