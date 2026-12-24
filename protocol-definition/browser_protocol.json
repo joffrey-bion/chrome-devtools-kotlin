@@ -374,7 +374,7 @@
                 },
                 {
                     "name": "getPartialAXTree",
-                    "description": "Fetches the accessibility node and partial accessibility tree for this DOM node, if it exists.",
+                    "description": "Fetches the accessibility node and partial accessibility tree for either the AXNode or\nDOM node, if it exists.",
                     "experimental": true,
                     "parameters": [
                         {
@@ -388,6 +388,18 @@
                             "description": "Identifier of the backend node to get the partial accessibility tree for.",
                             "optional": true,
                             "$ref": "DOM.BackendNodeId"
+                        },
+                        {
+                            "name": "axNodeId",
+                            "description": "Identifier of the AXNode to get the partial accessibility tree for. Requires\n`Accessibility.enable`.",
+                            "optional": true,
+                            "$ref": "AXNodeId"
+                        },
+                        {
+                            "name": "frameId",
+                            "description": "The frame in whose document the AXNode for `axNodeId` resides.\nIf omitted, the root frame is used. Only used with `axNodeId`.",
+                            "optional": true,
+                            "$ref": "Page.FrameId"
                         },
                         {
                             "name": "objectId",
@@ -405,7 +417,7 @@
                     "returns": [
                         {
                             "name": "nodes",
-                            "description": "The `Accessibility.AXNode` for this DOM node, if it exists, plus its ancestors, siblings and\nchildren, if requested.",
+                            "description": "The `Accessibility.AXNode` for either the AXNode or DOM node, if it exists, plus its\nancestors, siblings and children, if requested.",
                             "type": "array",
                             "items": {
                                 "$ref": "AXNode"
@@ -1869,6 +1881,7 @@
                         "ResponseWasBlockedByORB",
                         "NavigationEntryMarkedSkippable",
                         "BackUINavigationWouldSkipAd",
+                        "AdScriptMainFrameNavigationWithoutUserGesture",
                         "AutofillAndManualTextPolicyControlledFeaturesInfo",
                         "AutofillPolicyControlledFeatureInfo",
                         "ManualTextPolicyControlledFeatureInfo",
@@ -1877,7 +1890,8 @@
                         "FormModelContextMissingToolDescription",
                         "FormModelContextRequiredParameterMissingName",
                         "FormModelContextParameterMissingName",
-                        "GeolocationPromptWithoutUserGesture"
+                        "GeolocationPromptWithoutUserGesture",
+                        "InterestForOnPopoverInvoker"
                     ]
                 },
                 {
@@ -1909,6 +1923,11 @@
                             "name": "request",
                             "optional": true,
                             "$ref": "AffectedRequest"
+                        },
+                        {
+                            "name": "sourceCodeLocation",
+                            "optional": true,
+                            "$ref": "SourceCodeLocation"
                         }
                     ]
                 },
@@ -2215,12 +2234,15 @@
                         "NonPhrasingContentOptionChild",
                         "InteractiveContentOptionChild",
                         "InteractiveContentLegendChild",
-                        "InteractiveContentSummaryDescendant"
+                        "InteractiveContentSummaryDescendant",
+                        "AnchorMenuDescendant",
+                        "InteractiveContentMenuDescendant",
+                        "TextMenuDescendant"
                     ]
                 },
                 {
                     "id": "ElementAccessibilityIssueDetails",
-                    "description": "This issue warns about errors in the select or summary element content model.",
+                    "description": "This issue warns about errors in the select, summary, or menu element content model.",
                     "type": "object",
                     "properties": [
                         {
@@ -2298,38 +2320,6 @@
                             "description": "The value of the property rule property that failed to parse",
                             "optional": true,
                             "type": "string"
-                        }
-                    ]
-                },
-                {
-                    "id": "UserReidentificationIssueType",
-                    "type": "string",
-                    "enum": [
-                        "BlockedFrameNavigation",
-                        "BlockedSubresource",
-                        "NoisedCanvasReadback"
-                    ]
-                },
-                {
-                    "id": "UserReidentificationIssueDetails",
-                    "description": "This issue warns about uses of APIs that may be considered misuse to\nre-identify users.",
-                    "type": "object",
-                    "properties": [
-                        {
-                            "name": "type",
-                            "$ref": "UserReidentificationIssueType"
-                        },
-                        {
-                            "name": "request",
-                            "description": "Applies to BlockedFrameNavigation and BlockedSubresource issue types.",
-                            "optional": true,
-                            "$ref": "AffectedRequest"
-                        },
-                        {
-                            "name": "sourceCodeLocation",
-                            "description": "Applies to NoisedCanvasReadback issue type.",
-                            "optional": true,
-                            "$ref": "SourceCodeLocation"
                         }
                     ]
                 },
@@ -2423,7 +2413,11 @@
                         "StartUrlInvalid",
                         "ManifestMissingNameOrShortName",
                         "ManifestMissingId",
-                        "NoManifest"
+                        "NoManifest",
+                        "ManifestNetworkError",
+                        "ManifestParsingError",
+                        "ManifestInvalidContentType",
+                        "ManifestRedirectNotAllowed"
                     ]
                 },
                 {
@@ -2439,6 +2433,36 @@
                         {
                             "name": "reason",
                             "$ref": "WebInstallIssueReason"
+                        }
+                    ]
+                },
+                {
+                    "id": "HapticsIssueReason",
+                    "description": "Why a Web Haptics request was rejected.",
+                    "type": "string",
+                    "enum": [
+                        "PermissionsPolicyBlocked",
+                        "UserActivationRequired"
+                    ]
+                },
+                {
+                    "id": "HapticsIssueDetails",
+                    "description": "Reports why a web Haptics request was rejected.",
+                    "type": "object",
+                    "properties": [
+                        {
+                            "name": "reason",
+                            "$ref": "HapticsIssueReason"
+                        },
+                        {
+                            "name": "frame",
+                            "$ref": "AffectedFrame"
+                        },
+                        {
+                            "name": "sourceCodeLocation",
+                            "description": "Supplied for renderer-side rejections.",
+                            "optional": true,
+                            "$ref": "SourceCodeLocation"
                         }
                     ]
                 },
@@ -2488,6 +2512,125 @@
                     ]
                 },
                 {
+                    "id": "ViewportFitCoverMissingSafeAreaInsetTopIssueDetails",
+                    "description": "Details for issues about a page that declares viewport-fit=cover, receives\na non-zero top safe-area inset (e.g. a device cutout or system status bar),\nbut does not consume env(safe-area-inset-top) anywhere in its CSS while\nhaving DOM content likely to be occluded by that inset.",
+                    "type": "object",
+                    "properties": [
+                        {
+                            "name": "frameId",
+                            "description": "The frame that triggered the issue.",
+                            "$ref": "Page.FrameId"
+                        }
+                    ]
+                },
+                {
+                    "id": "WebMCPToolRejectionReason",
+                    "description": "Represents the reason a set of WebMCP script tools was rejected.",
+                    "type": "string",
+                    "enum": [
+                        "Unspecified",
+                        "Security",
+                        "Throttling",
+                        "Quality",
+                        "ScanPending"
+                    ]
+                },
+                {
+                    "id": "WebMCPToolRejectionIssueDetails",
+                    "description": "Details for issues about WebMCP script tools that were rejected and not\nexposed to an agent.",
+                    "type": "object",
+                    "properties": [
+                        {
+                            "name": "reason",
+                            "description": "Reason why the tool set was rejected.",
+                            "$ref": "WebMCPToolRejectionReason"
+                        },
+                        {
+                            "name": "toolNames",
+                            "description": "Names of the rejected tools.",
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            }
+                        },
+                        {
+                            "name": "frameId",
+                            "description": "The frame that declared the rejected tools.",
+                            "$ref": "Page.FrameId"
+                        }
+                    ]
+                },
+                {
+                    "id": "BuiltInAIApi",
+                    "description": "Identifies which Built-in AI API reported a BuiltInAIIssue.",
+                    "type": "string",
+                    "enum": [
+                        "Translator",
+                        "LanguageDetector",
+                        "LanguageModel",
+                        "Summarizer",
+                        "Writer",
+                        "Rewriter",
+                        "Proofreader"
+                    ]
+                },
+                {
+                    "id": "BuiltInAIIssueReason",
+                    "description": "Represents the reason a Built-in AI API operation failed.",
+                    "type": "string",
+                    "enum": [
+                        "UnsupportedLanguage",
+                        "UnsupportedDevice",
+                        "DisallowedByPolicy",
+                        "InvalidStoragePartition",
+                        "Offline",
+                        "DataSaverEnabled",
+                        "MeteredConnectionBlocked",
+                        "DownloadFailed",
+                        "InsufficientDiskSpace",
+                        "LanguagePackLimitExceeded",
+                        "ServiceLimitExceeded",
+                        "InitializationFailed",
+                        "DisabledByUserSetting",
+                        "ModelNotAvailable"
+                    ]
+                },
+                {
+                    "id": "BuiltInAIIssueDetails",
+                    "description": "This issue reports a failure from a Built-in AI API.",
+                    "type": "object",
+                    "properties": [
+                        {
+                            "name": "api",
+                            "description": "The Built-in AI API that reported this issue.",
+                            "$ref": "BuiltInAIApi"
+                        },
+                        {
+                            "name": "reason",
+                            "description": "Specific failure category for the Built-in AI operation.",
+                            "$ref": "BuiltInAIIssueReason"
+                        },
+                        {
+                            "name": "sourceLanguage",
+                            "description": "The requested BCP 47 source language tag. Omitted for APIs without\nlanguage pairs or when empty.",
+                            "optional": true,
+                            "type": "string"
+                        },
+                        {
+                            "name": "targetLanguage",
+                            "description": "The requested BCP 47 target language tag. Omitted for APIs without\nlanguage pairs or when empty.",
+                            "optional": true,
+                            "type": "string"
+                        },
+                        {
+                            "name": "sourceCodeLocation",
+                            "description": "The JavaScript source location where the Built-in AI call originated.\nOmitted when the call stack location is unavailable or incomplete\n(no valid 1-based line and column).",
+                            "optional": true,
+                            "$ref": "SourceCodeLocation"
+                        }
+                    ]
+                },
+                {
                     "id": "InspectorIssueCode",
                     "description": "A unique identifier for the type of issue. Each type may use one of the\noptional fields in InspectorIssueDetails to convey more specific\ninformation about the kind of issue.",
                     "type": "string",
@@ -2516,13 +2659,16 @@
                         "SRIMessageSignatureIssue",
                         "UnencodedDigestIssue",
                         "ConnectionAllowlistIssue",
-                        "UserReidentificationIssue",
                         "PermissionElementIssue",
                         "PerformanceIssue",
                         "SelectivePermissionsInterventionIssue",
                         "EmailVerificationRequestIssue",
                         "LazyLoadImageIssue",
-                        "WebInstallIssue"
+                        "WebInstallIssue",
+                        "ViewportFitCoverMissingSafeAreaInsetTopIssue",
+                        "WebMCPToolRejectionIssue",
+                        "BuiltInAIIssue",
+                        "HapticsIssue"
                     ]
                 },
                 {
@@ -2652,11 +2798,6 @@
                             "$ref": "ConnectionAllowlistIssueDetails"
                         },
                         {
-                            "name": "userReidentificationIssueDetails",
-                            "optional": true,
-                            "$ref": "UserReidentificationIssueDetails"
-                        },
-                        {
                             "name": "permissionElementIssueDetails",
                             "optional": true,
                             "$ref": "PermissionElementIssueDetails"
@@ -2685,6 +2826,26 @@
                             "name": "webInstallIssueDetails",
                             "optional": true,
                             "$ref": "WebInstallIssueDetails"
+                        },
+                        {
+                            "name": "viewportFitCoverMissingSafeAreaInsetTopIssueDetails",
+                            "optional": true,
+                            "$ref": "ViewportFitCoverMissingSafeAreaInsetTopIssueDetails"
+                        },
+                        {
+                            "name": "webMCPToolRejectionIssueDetails",
+                            "optional": true,
+                            "$ref": "WebMCPToolRejectionIssueDetails"
+                        },
+                        {
+                            "name": "builtInAIIssueDetails",
+                            "optional": true,
+                            "$ref": "BuiltInAIIssueDetails"
+                        },
+                        {
+                            "name": "hapticsIssueDetails",
+                            "optional": true,
+                            "$ref": "HapticsIssueDetails"
                         }
                     ]
                 },
@@ -3601,6 +3762,20 @@
                             "type": "string"
                         }
                     ]
+                },
+                {
+                    "name": "simulateGATTMtuChange",
+                    "description": "Simulates the ATT MTU exchange procedure from Bluetooth Core Specification\nVol 3 Part F 3.4.2 establishing |mtu| for the connection to the peripheral\nwith |address|.",
+                    "parameters": [
+                        {
+                            "name": "address",
+                            "type": "string"
+                        },
+                        {
+                            "name": "mtu",
+                            "type": "integer"
+                        }
+                    ]
                 }
             ],
             "events": [
@@ -3697,25 +3872,25 @@
                     "properties": [
                         {
                             "name": "left",
-                            "description": "The offset from the left edge of the screen to the window in pixels.",
+                            "description": "The offset from the left edge of the screen to the window in pixels.\nMust be between -10000000 and 10000000.",
                             "optional": true,
                             "type": "integer"
                         },
                         {
                             "name": "top",
-                            "description": "The offset from the top edge of the screen to the window in pixels.",
+                            "description": "The offset from the top edge of the screen to the window in pixels.\nMust be between -10000000 and 10000000.",
                             "optional": true,
                             "type": "integer"
                         },
                         {
                             "name": "width",
-                            "description": "The window width in pixels.",
+                            "description": "The window width in pixels. Must be between 0 and 131072, and\nwidth * height must not exceed 268435456.",
                             "optional": true,
                             "type": "integer"
                         },
                         {
                             "name": "height",
-                            "description": "The window height in pixels.",
+                            "description": "The window height in pixels. Must be between 0 and 131072, and\nwidth * height must not exceed 268435456.",
                             "optional": true,
                             "type": "integer"
                         },
@@ -4082,12 +4257,12 @@
                 },
                 {
                     "name": "addMockCamera",
-                    "description": "Adds or updates a mock camera in the shared video capture device list for\ntest automation. The mock camera is not scoped to a particular page or\nframe and is removed when the DevTools session that created it disconnects.",
+                    "description": "Adds a mock camera in the shared video capture device list for\ntest automation. The mock camera is not scoped to a particular page or\nframe and is removed when the DevTools session that created it disconnects.\nReturns success after the video capture service confirms registration.\nDoes not wait for device-list updates or devicechange events in pages.\nRegistration failures are reported as errors.",
                     "experimental": true,
                     "parameters": [
                         {
                             "name": "deviceId",
-                            "description": "Required non-empty identifier for the mock camera within the current\nDevTools session. Different sessions can use the same identifier\nwithout replacing each other's cameras. This is not the\nMediaDeviceInfo.deviceId exposed to the page.",
+                            "description": "Required non-empty identifier for the mock camera within the current\nDevTools session. Different sessions can use the same identifier\nwithout replacing each other's cameras. This is not the\nMediaDeviceInfo.deviceId exposed to the page.\nAn identifier that is already registered or being registered in this\nsession is rejected. The existing camera or registration attempt is\nleft unchanged, including any active streams.",
                             "type": "string"
                         }
                     ]
@@ -4219,13 +4394,13 @@
                         },
                         {
                             "name": "width",
-                            "description": "The window contents width in DIP. Assumes current width if omitted.\nMust be specified if 'height' is omitted.",
+                            "description": "The window contents width in DIP. Assumes current width if omitted.\nMust be specified if 'height' is omitted. Must be between 1 and 131072,\nand width * height must not exceed 268435456.",
                             "optional": true,
                             "type": "integer"
                         },
                         {
                             "name": "height",
-                            "description": "The window contents height in DIP. Assumes current height if omitted.\nMust be specified if 'width' is omitted.",
+                            "description": "The window contents height in DIP. Assumes current height if omitted.\nMust be specified if 'width' is omitted. Must be between 1 and 131072,\nand width * height must not exceed 268435456.",
                             "optional": true,
                             "type": "integer"
                         }
@@ -4257,16 +4432,6 @@
                         {
                             "name": "commandId",
                             "$ref": "BrowserCommandId"
-                        }
-                    ]
-                },
-                {
-                    "name": "addPrivacySandboxEnrollmentOverride",
-                    "description": "Allows a site to use privacy sandbox features that require enrollment\nwithout the site actually being enrolled. Only supported on page targets.",
-                    "parameters": [
-                        {
-                            "name": "url",
-                            "type": "string"
                         }
                     ]
                 },
@@ -4365,6 +4530,20 @@
                             "type": "string"
                         }
                     ]
+                }
+            ]
+        },
+        {
+            "domain": "BuiltInAI",
+            "experimental": true,
+            "commands": [
+                {
+                    "name": "enable",
+                    "description": "Enables the BuiltInAI domain."
+                },
+                {
+                    "name": "disable",
+                    "description": "Disables the BuiltInAI domain."
                 }
             ]
         },
@@ -7401,7 +7580,6 @@
                         "select-listbox",
                         "permission-icon",
                         "overscroll-area-parent",
-                        "overscroll-backdrop",
                         "skeleton"
                     ]
                 },
@@ -8118,6 +8296,46 @@
                             "items": {
                                 "$ref": "Quad"
                             }
+                        }
+                    ]
+                },
+                {
+                    "name": "getVisibleContentQuads",
+                    "description": "Returns quads that describe the visible part of an element, along with the\nvisible fraction of the element. Visibility is computed as for an\nIntersectionObserver with the implicit root, so it accounts for overflow\nclips of ancestors, clip-path, iframes and the viewport, but not for other\nelements covering the element. Works for elements only, not for other nodes.",
+                    "experimental": true,
+                    "parameters": [
+                        {
+                            "name": "nodeId",
+                            "description": "Identifier of the node.",
+                            "optional": true,
+                            "$ref": "NodeId"
+                        },
+                        {
+                            "name": "backendNodeId",
+                            "description": "Identifier of the backend node.",
+                            "optional": true,
+                            "$ref": "BackendNodeId"
+                        },
+                        {
+                            "name": "objectId",
+                            "description": "JavaScript object id of the node wrapper.",
+                            "optional": true,
+                            "$ref": "Runtime.RemoteObjectId"
+                        }
+                    ],
+                    "returns": [
+                        {
+                            "name": "quads",
+                            "description": "Quads that describe the visible part of the element relative to\nviewport. Quads that are not visible or have no area are omitted. A\npartly visible quad that is not axis-aligned (for example, of a rotated\nelement) is replaced with its bounding box clipped to the visible area.\nEmpty for an element without a box of its own, such as one with\n`display: contents`.",
+                            "type": "array",
+                            "items": {
+                                "$ref": "Quad"
+                            }
+                        },
+                        {
+                            "name": "intersectionRatio",
+                            "description": "Visible fraction of the element's border box, from 0 to 1, as\nIntersectionObserverEntry.intersectionRatio reports it for the implicit\nroot. For an element without area, it is 1 if the element is inside the\nvisible area and 0 otherwise.",
+                            "type": "number"
                         }
                     ]
                 },
@@ -11486,18 +11704,6 @@
                     ]
                 },
                 {
-                    "name": "setVirtualKeyboardGeometryOverride",
-                    "description": "Overrides virtual keyboard geometry in CSS pixels, relative to the top-level viewport. The\nprovided rect is used for navigator.virtualKeyboard.boundingRect, geometrychange events, and\nenv(keyboard-inset-*) values on the inspected frame. The override applies independently of\nnavigator.virtualKeyboard.overlaysContent so clients can preview overlay geometry without\nmutating page state. Values are rounded to the nearest CSS pixel. Omitting the rect clears the\noverride.",
-                    "experimental": true,
-                    "parameters": [
-                        {
-                            "name": "keyboardRect",
-                            "optional": true,
-                            "$ref": "DOM.Rect"
-                        }
-                    ]
-                },
-                {
                     "name": "setDeviceMetricsOverride",
                     "description": "Overrides the values of device screen dimensions (window.screen.width, window.screen.height,\nwindow.innerWidth, window.innerHeight, and \"device-width\"/\"device-height\"-related CSS media\nquery results).",
                     "parameters": [
@@ -11600,6 +11806,7 @@
                             "type": "string",
                             "enum": [
                                 "overlay",
+                                "classic",
                                 "default"
                             ]
                         },
@@ -12182,33 +12389,33 @@
                     "parameters": [
                         {
                             "name": "left",
-                            "description": "Offset of the left edge of the screen in pixels.",
+                            "description": "Offset of the left edge of the screen in pixels.\nMust be between -10000000 and 10000000.",
                             "type": "integer"
                         },
                         {
                             "name": "top",
-                            "description": "Offset of the top edge of the screen in pixels.",
+                            "description": "Offset of the top edge of the screen in pixels.\nMust be between -10000000 and 10000000.",
                             "type": "integer"
                         },
                         {
                             "name": "width",
-                            "description": "The width of the screen in pixels.",
+                            "description": "The width of the screen in pixels. Must be between 1 and 16384.",
                             "type": "integer"
                         },
                         {
                             "name": "height",
-                            "description": "The height of the screen in pixels.",
+                            "description": "The height of the screen in pixels. Must be between 1 and 16384.",
                             "type": "integer"
                         },
                         {
                             "name": "workAreaInsets",
-                            "description": "Specifies the screen's work area. Default is entire screen.",
+                            "description": "Specifies the screen's work area. Default is entire screen.\nInset values must be between 0 and 16384 and leave a non-empty work area.",
                             "optional": true,
                             "$ref": "WorkAreaInsets"
                         },
                         {
                             "name": "devicePixelRatio",
-                            "description": "Specifies the screen's device pixel ratio. Default is 1.",
+                            "description": "Specifies the screen's device pixel ratio. Default is 1.\nMust be between 0.5 and 100 (integral on macOS).",
                             "optional": true,
                             "type": "number"
                         },
@@ -12256,37 +12463,37 @@
                         },
                         {
                             "name": "left",
-                            "description": "Offset of the left edge of the screen in pixels.",
+                            "description": "Offset of the left edge of the screen in pixels.\nMust be between -10000000 and 10000000.",
                             "optional": true,
                             "type": "integer"
                         },
                         {
                             "name": "top",
-                            "description": "Offset of the top edge of the screen in pixels.",
+                            "description": "Offset of the top edge of the screen in pixels.\nMust be between -10000000 and 10000000.",
                             "optional": true,
                             "type": "integer"
                         },
                         {
                             "name": "width",
-                            "description": "The width of the screen in pixels.",
+                            "description": "The width of the screen in pixels. Must be between 1 and 16384.",
                             "optional": true,
                             "type": "integer"
                         },
                         {
                             "name": "height",
-                            "description": "The height of the screen in pixels.",
+                            "description": "The height of the screen in pixels. Must be between 1 and 16384.",
                             "optional": true,
                             "type": "integer"
                         },
                         {
                             "name": "workAreaInsets",
-                            "description": "Specifies the screen's work area.",
+                            "description": "Specifies the screen's work area.\nInset values must be between 0 and 16384 and leave a non-empty work area.",
                             "optional": true,
                             "$ref": "WorkAreaInsets"
                         },
                         {
                             "name": "devicePixelRatio",
-                            "description": "Specifies the screen's device pixel ratio.",
+                            "description": "Specifies the screen's device pixel ratio.\nMust be between 0.5 and 100 (integral on macOS).",
                             "optional": true,
                             "type": "number"
                         },
@@ -15364,7 +15571,9 @@
                             "optional": true,
                             "type": "string",
                             "enum": [
-                                "cors"
+                                "cors",
+                                "fetch-4xx",
+                                "xhr-4xx"
                             ]
                         },
                         {
@@ -15964,6 +16173,7 @@
                         "CSPViolationReport",
                         "Preflight",
                         "FedCM",
+                        "EmailVerification",
                         "Other"
                     ]
                 },
@@ -16322,6 +16532,13 @@
                             "experimental": true,
                             "optional": true,
                             "type": "boolean"
+                        },
+                        {
+                            "name": "adProvenance",
+                            "description": "The provenance of an ad resource request, if it is ad-related and\nprovenance is available.",
+                            "experimental": true,
+                            "optional": true,
+                            "$ref": "AdProvenance"
                         }
                     ]
                 },
@@ -16930,6 +17147,7 @@
                                 "SignedExchange",
                                 "preflight",
                                 "FedCM",
+                                "EmailVerification",
                                 "other"
                             ]
                         },
@@ -17010,7 +17228,7 @@
                         },
                         {
                             "name": "expires",
-                            "description": "Cookie expiration date as the number of seconds since the UNIX epoch.\nThe value is set to -1 if the expiry date is not set.\nThe value can be null for values that cannot be represented in\nJSON (\u00b1Inf).",
+                            "description": "Cookie expiration date as the number of seconds since the UNIX epoch.\nThe value is set to -1 if the expiry date is not set.\nThe value is set to 0 for cookies with the earliest representable\nexpiration time (e.g. Max-Age <= 0).",
                             "type": "number"
                         },
                         {
@@ -18342,12 +18560,15 @@
                         "FailedToUnwrapKey",
                         "SessionDeletedDuringRefresh",
                         "CrossOriginRegistrationSiteNotIncluded",
-                        "InvalidPreProvisionedKeyInitiatorMissing",
                         "PreProvisionedKeyAccessNotGranted",
                         "PreProvisionedKeyNotFound",
                         "AttestationCertificationError",
                         "AttestationSigningError",
-                        "FederatedRegistrationRedirected"
+                        "FederatedRegistrationRedirected",
+                        "CrossSiteRefreshSessionConfig",
+                        "PreProvisionedKeyInUse",
+                        "PreProvisionedKeyDeletedDuringRegistration",
+                        "CrossSiteRegistrationSessionConfig"
                     ]
                 },
                 {
@@ -18556,6 +18777,12 @@
                         {
                             "name": "includeCredentials",
                             "type": "boolean"
+                        },
+                        {
+                            "name": "loaderId",
+                            "description": "Loader id of the document to get the resource for. If specified, the\ncommand fails unless that document is still the current document of\nthe frame. If omitted, the resource is fetched on behalf of whichever\ndocument is current in the frame. Ignored for worker targets.",
+                            "optional": true,
+                            "$ref": "LoaderId"
                         }
                     ]
                 }
@@ -18724,6 +18951,12 @@
                             "items": {
                                 "$ref": "NetworkConditions"
                             }
+                        },
+                        {
+                            "name": "blockP2P",
+                            "description": "True to block P2P/WebRTC traffic (e.g. ICE/STUN/TURN).",
+                            "optional": true,
+                            "type": "boolean"
                         }
                     ],
                     "returns": [
@@ -21737,6 +21970,12 @@
                             "name": "backendNodeId",
                             "description": "Id of the node to inspect.",
                             "$ref": "DOM.BackendNodeId"
+                        },
+                        {
+                            "name": "modifiers",
+                            "description": "Bit field representing pressed modifier keys. Alt=1, Ctrl=2, Meta/Command=4, Shift=8.\nOmitted when inspection is not triggered by an input event.",
+                            "optional": true,
+                            "type": "integer"
                         }
                     ]
                 },
@@ -22112,6 +22351,7 @@
                         "compute-pressure",
                         "controlled-frame",
                         "cross-origin-isolated",
+                        "cross-origin-storage",
                         "deferred-fetch",
                         "deferred-fetch-minimal",
                         "device-attributes",
@@ -22146,6 +22386,7 @@
                         "media-playback-while-not-visible",
                         "microphone",
                         "midi",
+                        "monetization",
                         "on-device-speech-recognition",
                         "otp-credentials",
                         "payment",
@@ -22157,6 +22398,7 @@
                         "publickey-credentials-remote-client-data-json",
                         "rewriter",
                         "screen-wake-lock",
+                        "semantic-embedder",
                         "serial",
                         "smart-card",
                         "speaker-selection",
@@ -22164,7 +22406,7 @@
                         "sub-apps",
                         "summarizer",
                         "sync-xhr",
-                        "tools",
+                        "tool-composition",
                         "translator",
                         "unbounded-element",
                         "unload",
@@ -23848,6 +24090,13 @@
                             "description": "An optional content security policy to set for the isolated world.\nIf omitted, any existing CSP for the world will be cleared.\nNote that clearing or updating the CSP does not immediately affect the active\ncontext in the same document because LocalDOMWindow caches the\nContentSecurityPolicy object. The change takes effect on subsequent\nnavigations when a new window context is created.",
                             "optional": true,
                             "type": "string"
+                        },
+                        {
+                            "name": "sandboxWorld",
+                            "description": "If true, creates a sandbox world instead of a regular isolated world.\nThis parameter is a prototype.\nThe global object of a sandbox world is a plain object. It has the\nECMAScript built-ins, `console`, and a `document` property. `document` is\na read-only view of the DOM of the main world. The world has no `window`,\nno other Web API, and no network access.\nEach call creates a new world. The command fails if `grantUniveralAccess`\nis true or if `contentSecurityPolicy` is set.\n`Runtime.executionContextCreated` reports the world with `auxData.type`\nequal to `sandbox`.\nA navigation that creates a new window destroys the world. The client\nmust then create the world again.",
+                            "experimental": true,
+                            "optional": true,
+                            "type": "boolean"
                         }
                     ],
                     "returns": [
@@ -24043,7 +24292,7 @@
                 },
                 {
                     "name": "getSpellCheckCustomDictionary",
-                    "description": "Returns the words that the frame's document added to its spell check custom\ndictionary with `document.spellCheckCustomDictionary.addWords()`, sorted.\nPage script cannot read the dictionary back; this lets developers inspect\nit.",
+                    "description": "Returns the words that the frame's document added to its spell check custom\ndictionary with `document.spellCheckCustomDictionary.addWords()`, sorted,\nin the form the browser stores them, which can differ from the strings the\npage supplied (e.g. normalized). Page script cannot read the dictionary\nback; this lets developers inspect it.",
                     "experimental": true,
                     "parameters": [
                         {
@@ -24416,6 +24665,13 @@
                             "experimental": true,
                             "optional": true,
                             "$ref": "Network.LoaderId"
+                        },
+                        {
+                            "name": "checkForRepost",
+                            "description": "If true and the page has POST data, the browser shows the form\nresubmission dialog before the reload. The command returns after the\nuser responds to the dialog. If the user cancels the dialog, the\ncommand returns an error. The default value is false.",
+                            "experimental": true,
+                            "optional": true,
+                            "type": "boolean"
                         }
                     ]
                 },
@@ -25046,10 +25302,52 @@
                         },
                         {
                             "name": "cancel",
-                            "description": "If true, cancels the dialog by emitting relevant events (if any)\nin addition to not showing it if the interception is enabled\n(default: false).",
+                            "description": "Deprecated: use `mode: \"cancel\"` instead. If true, cancels the dialog\nby emitting relevant events (if any) in addition to not showing it if\nthe interception is enabled (default: false). Cannot be specified\ntogether with `mode`.",
                             "experimental": true,
+                            "deprecated": true,
                             "optional": true,
                             "type": "boolean"
+                        },
+                        {
+                            "name": "mode",
+                            "description": "Intercepts file chooser requests in the browser process instead of the\nrenderer, allowing both `<input type=\"file\">` and File System Access\npickers (`showOpenFilePicker`, `showSaveFilePicker`,\n`showDirectoryPicker`) to be intercepted. `Page.fileChooserOpened` omits\n`backendNodeId` when `mode` is specified.\n- `handle`: emits `Page.fileChooserOpened` with `requestId` and waits\n  for `Page.handleFileChooser` to accept or cancel the dialog.\n- `cancel`: emits `Page.fileChooserOpened` without `requestId` and\n  cancels the dialog immediately.\nWhen omitted, falls back to legacy renderer-side interception. When\nmultiple sessions on the same target specify `mode`,\n`Page.fileChooserOpened` is broadcast to all of them; if any session\nuses `mode: \"cancel\"`, `Page.fileChooserOpened` is emitted without\n`requestId` and the dialog is canceled immediately; otherwise the first\n`Page.handleFileChooser` response wins and the chooser is canceled once\nall participating sessions disable interception, call `Page.disable`, or\ndisconnect. Mixing `mode` with legacy interception across different\nsessions on the same target is rejected with an error. If another\nintercepted chooser opens while one is pending, the earlier pending\nchooser is canceled (concurrent `<input type=\"file\">` requests are\ninstead rejected before interception). `mode: \"handle\"` requires local\nfile access permissions. Ignored when `enabled` is false.",
+                            "experimental": true,
+                            "optional": true,
+                            "type": "string",
+                            "enum": [
+                                "handle",
+                                "cancel"
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "name": "handleFileChooser",
+                    "description": "Accepts or cancels a file chooser dialog that was intercepted via\n`Page.setInterceptFileChooserDialog` with `mode: \"handle\"`. When\n`action` is `accept` for a directory picker, the follow-up directory\nconfirmation prompt is also accepted. Restricted-directory dialogs and\npermission requests made later by the page are not affected.",
+                    "experimental": true,
+                    "parameters": [
+                        {
+                            "name": "requestId",
+                            "description": "Identifier from `Page.fileChooserOpened` for the file chooser request\nto handle.",
+                            "type": "string"
+                        },
+                        {
+                            "name": "action",
+                            "description": "Action to take: 'accept' to select `paths` (canceling the dialog if the\npaths cannot be selected for the requested dialog type) or 'cancel' to\ndismiss the dialog.",
+                            "type": "string",
+                            "enum": [
+                                "accept",
+                                "cancel"
+                            ]
+                        },
+                        {
+                            "name": "paths",
+                            "description": "Non-empty array of absolute file or directory paths to select when\naction is 'accept'. The paths must not contain '.' or '..' components\nor null characters. On Windows, their components must not end with a\ndot or a space, a colon is only allowed in the drive letter, and the\nWin32 file and device namespace prefixes are not allowed. Required for\n`accept` and ignored for `cancel`.",
+                            "optional": true,
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            }
                         }
                     ]
                 },
@@ -25133,6 +25431,25 @@
                             "experimental": true,
                             "optional": true,
                             "$ref": "DOM.BackendNodeId"
+                        },
+                        {
+                            "name": "type",
+                            "description": "File chooser dialog type. Only present when intercepted in the browser\nvia `Page.setInterceptFileChooserDialog` with `mode`.",
+                            "experimental": true,
+                            "optional": true,
+                            "type": "string",
+                            "enum": [
+                                "openFile",
+                                "saveFile",
+                                "directory"
+                            ]
+                        },
+                        {
+                            "name": "requestId",
+                            "description": "Identifier for this file chooser request, to be passed back to\n`Page.handleFileChooser`. Only present when intercepted in the browser\nvia `Page.setInterceptFileChooserDialog` with `mode: \"handle\"` (and no\nsession on the target uses `mode: \"cancel\"`).",
+                            "experimental": true,
+                            "optional": true,
+                            "type": "string"
                         }
                     ]
                 },
@@ -26142,7 +26459,9 @@
                         "PrerenderHostReused",
                         "FormSubmitWhenPrerendering",
                         "CrossDocumentRestart",
-                        "PrefetchFailedCrossOriginSubframe"
+                        "PrefetchFailedCrossOriginSubframe",
+                        "UnexpectedMainFrameNavigation",
+                        "AudioOutput"
                     ]
                 },
                 {
@@ -28762,6 +29081,16 @@
                             "type": "number"
                         }
                     ]
+                },
+                {
+                    "id": "ScrollbarType",
+                    "description": "Scrollbar type of `Emulation.setDeviceMetricsOverride`.",
+                    "type": "string",
+                    "enum": [
+                        "overlay",
+                        "classic",
+                        "default"
+                    ]
                 }
             ],
             "commands": [
@@ -28804,6 +29133,19 @@
                         {
                             "name": "featureEnabled",
                             "type": "boolean"
+                        }
+                    ]
+                },
+                {
+                    "name": "getSupportedScrollbarTypes",
+                    "description": "Returns the scrollbar types that `Emulation.setDeviceMetricsOverride`\nsupports on this platform.",
+                    "returns": [
+                        {
+                            "name": "scrollbarTypes",
+                            "type": "array",
+                            "items": {
+                                "$ref": "ScrollbarType"
+                            }
                         }
                     ]
                 },
@@ -28902,7 +29244,7 @@
                         },
                         {
                             "name": "subtype",
-                            "description": "Provides additional details for specific target types. For example, for\nthe type of \"page\", this may be set to \"prerender\".",
+                            "description": "Provides additional details for specific target types. For example, for\nthe type of \"page\", this may be set to \"prerender\", and for \"tab\", this\nmay be set to \"unloaded\". An unloaded tab has a history entry, but no\ndocument for it: for example, after the tab was discarded, after\nsession restore without load, or after the renderer crashed. The tab\nstays unloaded until a new document commits. A new tab that has not\nnavigated is not unloaded. Target.targetInfoChanged reports changes of\nthis value for tabs.",
                             "experimental": true,
                             "optional": true,
                             "type": "string"
@@ -28977,6 +29319,17 @@
                 {
                     "name": "activateTarget",
                     "description": "Activates (focuses) the target.",
+                    "parameters": [
+                        {
+                            "name": "targetId",
+                            "$ref": "TargetID"
+                        }
+                    ]
+                },
+                {
+                    "name": "loadTarget",
+                    "description": "Starts loading an unloaded tab target without focusing it and returns\nwithout waiting for the load to finish. Does nothing if the tab is already\nloaded, is loading, or crashed.",
+                    "experimental": true,
                     "parameters": [
                         {
                             "name": "targetId",
@@ -29136,27 +29489,27 @@
                         },
                         {
                             "name": "left",
-                            "description": "Frame left origin in DIP (requires newWindow to be true or headless shell).",
+                            "description": "Frame left origin in DIP (requires newWindow to be true or headless shell).\nMust be between -10000000 and 10000000.",
                             "experimental": true,
                             "optional": true,
                             "type": "integer"
                         },
                         {
                             "name": "top",
-                            "description": "Frame top origin in DIP (requires newWindow to be true or headless shell).",
+                            "description": "Frame top origin in DIP (requires newWindow to be true or headless shell).\nMust be between -10000000 and 10000000.",
                             "experimental": true,
                             "optional": true,
                             "type": "integer"
                         },
                         {
                             "name": "width",
-                            "description": "Frame width in DIP (requires newWindow to be true or headless shell).",
+                            "description": "Frame width in DIP (requires newWindow to be true or headless shell).\nMust be between 0 and 131072, and width * height must not exceed 268435456.",
                             "optional": true,
                             "type": "integer"
                         },
                         {
                             "name": "height",
-                            "description": "Frame height in DIP (requires newWindow to be true or headless shell).",
+                            "description": "Frame height in DIP (requires newWindow to be true or headless shell).\nMust be between 0 and 131072, and width * height must not exceed 268435456.",
                             "optional": true,
                             "type": "integer"
                         },
@@ -29748,8 +30101,32 @@
             ],
             "commands": [
                 {
+                    "name": "clone",
+                    "description": "Returns a snapshot of the trace data recorded so far by the active tracing\nsession, without stopping it. Data sources are flushed before the snapshot\nis taken.",
+                    "experimental": true,
+                    "returns": [
+                        {
+                            "name": "stream",
+                            "description": "A handle of the stream that holds the snapshot as an uncompressed\nPerfetto protobuf trace, regardless of the session's `streamFormat` and\n`streamCompression`.",
+                            "$ref": "IO.StreamHandle"
+                        }
+                    ]
+                },
+                {
                     "name": "end",
                     "description": "Stop trace events collection."
+                },
+                {
+                    "name": "flush",
+                    "description": "Flushes the data sources of the active tracing session into its trace\nbuffer, e.g. to make data sources that only emit data when flushed (such as\nheap profilers) take a snapshot. The flushed data is part of the trace\nreturned by `end` or `clone`.",
+                    "experimental": true,
+                    "returns": [
+                        {
+                            "name": "success",
+                            "description": "Whether all data sources acknowledged the flush before it timed out.",
+                            "type": "boolean"
+                        }
+                    ]
                 },
                 {
                     "name": "getCategories",
@@ -30581,6 +30958,12 @@
                             "description": "Credentials created by this authenticator will have the backup state\n(BS) flag set to this value. Defaults to false.\nhttps://w3c.github.io/webauthn/#sctn-credential-backup",
                             "optional": true,
                             "type": "boolean"
+                        },
+                        {
+                            "name": "maximumCredentialCountPerRpAndUser",
+                            "description": "Maximum number of resident credentials stored per (RP ID, user ID) pair.\nMust be at least 1. Defaults to 1.\nhttps://github.com/w3c/webauthn/pull/2475",
+                            "optional": true,
+                            "type": "integer"
                         }
                     ]
                 },
@@ -31100,7 +31483,7 @@
                 },
                 {
                     "name": "invokeTool",
-                    "description": "Invokes a registered tool.",
+                    "description": "Invokes a registered tool. Exactly one of `toolId` and `toolName` must be specified; the command fails if both or\nneither are.",
                     "parameters": [
                         {
                             "name": "frameId",
@@ -31108,8 +31491,16 @@
                             "$ref": "Page.FrameId"
                         },
                         {
+                            "name": "toolId",
+                            "description": "Identifier of the tool to invoke, as reported in `Tool.toolId`. Invokes exactly that tool, and fails if it is no\nlonger registered, even if a different tool has since been registered under the same name.",
+                            "optional": true,
+                            "$ref": "ToolId"
+                        },
+                        {
                             "name": "toolName",
-                            "description": "Name of the tool to invoke.",
+                            "description": "Name of the tool to invoke. Deprecated: invokes whichever tool is registered under this name when the command\nis handled, which may not be the tool the client observed if the page has since replaced it. Use `toolId`\ninstead.",
+                            "deprecated": true,
+                            "optional": true,
                             "type": "string"
                         },
                         {
